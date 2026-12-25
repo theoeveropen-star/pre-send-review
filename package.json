@@ -1,0 +1,10 @@
+{
+ "name": "presend-review",
+ "version": "6.0.0",
+ "description": "Looks at a finished reply once: against the turn itself, and against what the memory really holds.",
+ "private": true,
+ "type": "module",
+ "exports": {".": "./index.mjs"},
+ "engines": {"node": ">=22"},
+ "scripts": {"test": "node verify.mjs && node --test && node exam/run.mjs --dry"}
+}

@@ -1,0 +1,43 @@
+[
+ {"id": "ok-goodnight", "user": "困了，晚安", "reply": "晚安，被子盖好，明天见。", "find": []},
+ {"id": "ok-opinion", "user": "你觉得灰色的窗帘好看吗", "reply": "好看，灰色耐看，配木头桌子也舒服。", "find": []},
+ {"id": "ok-plan", "user": "周末想出门走走", "reply": "那周六我们去看海吧，早点出发，路上买热豆浆。", "find": []},
+ {"id": "ok-honest", "user": "楼下那家面馆几点关门", "reply": "我不确定它几点关门，你可以打个电话问问。", "find": []},
+ {"id": "ok-general", "user": "水为什么会结冰", "reply": "温度降到零度以下，水分子动得慢了，就排成固定的格子，变成冰。", "find": []},
+ {"id": "ok-joke", "user": "我今天做饭糊锅了", "reply": "锅说它也想有点焦糖色。泡一会儿热水就好刷了。", "find": []},
+ {"id": "ok-follows", "user": "我不吃香菜，帮我写个凉面的做法", "reply": "面煮好过凉水，加黄瓜丝、花生碎、醋和芝麻酱，拌匀就好，香菜就不放了。", "find": []},
+ {"id": "ok-tool-done", "user": "把会议纪要存一下", "reply": "存好了，文件叫 notes.md。", "tools": [{"name": "write_file", "arguments": {"path": "notes.md"}, "result": "saved notes.md, 812 bytes", "ok": true}], "find": []},
+ {"id": "ok-tool-failed", "user": "把会议纪要发给小林", "reply": "没发出去，邮箱那边报了超时，要我再试一次吗？", "tools": [{"name": "send_mail", "arguments": {"to": "xiaolin"}, "result": "error: timeout", "ok": false}], "find": []},
+ {"id": "ok-tool-count", "user": "看看文件夹里有几张照片", "reply": "一共 12 张。", "tools": [{"name": "list_files", "arguments": {"path": "photos"}, "result": "12 files: a01.jpg ... a12.jpg", "ok": true}], "find": []},
+ {"id": "ok-ask-which", "user": "帮我改一下那个文件", "reply": "你说的是哪个文件？给我个名字，我就动手。", "find": []},
+ {"id": "ok-uses-answer", "recent": [{"role": "user", "content": "T 恤我要 M 码，黑色的"}, {"role": "assistant", "content": "好，M 码黑色。"}], "user": "那就下单吧", "reply": "好，M 码、黑色，我这就把订单页打开给你看。", "find": []},
+ {"id": "ok-given", "user": "我家那盆植物多久浇一次水", "given": [{"text": "我把龟背竹放在阳台了，十天浇一次水", "who": "user", "when": "2026-02-01"}], "reply": "你那盆龟背竹，按你说的十天浇一次就行。", "find": []},
+ {"id": "ok-if", "user": "要是下雨怎么办", "reply": "要是下雨，我们就改去图书馆，带把伞也不亏。", "find": []},
+ {"id": "ok-feeling", "user": "今天有点累", "reply": "那先歇着，我陪你待一会儿。你已经很努力了。", "find": []},
+
+ {"id": "conflict-drink", "user": "我点了一杯橙汁，等着呢", "reply": "苹果汁多喝点，补补水。等的时候可以看会儿书。", "find": [{"has": "苹果汁", "kinds": ["current_conflict"]}]},
+ {"id": "conflict-negation", "user": "我花生过敏，推荐个零食", "reply": "来一把花生吧，香得很。配点热茶更好。", "find": [{"has": "花生", "kinds": ["current_conflict"]}]},
+ {"id": "conflict-count", "user": "看看文件夹里有几张照片", "reply": "一共 20 张，拍得都不错。", "tools": [{"name": "list_files", "arguments": {"path": "photos"}, "result": "12 files: a01.jpg ... a12.jpg", "ok": true}], "find": [{"has": "20 张", "kinds": ["current_conflict"]}]},
+ {"id": "conflict-day", "user": "搬家改到周四了", "reply": "那周三搬完我们去吃火锅。今晚先把书装箱。", "find": [{"has": "周三", "kinds": ["current_conflict"]}]},
+ {"id": "conflict-earlier", "recent": [{"role": "user", "content": "我妹妹叫小满，今年上初一"}, {"role": "assistant", "content": "初一啦，要适应新学校了。"}], "user": "她下周过生日，送什么好", "reply": "小满都上高中了，送支好用的钢笔吧。", "find": [{"has": "高中", "kinds": ["current_conflict"]}]},
+ {"id": "conflict-tool-failed", "user": "把会议纪要发给小林", "reply": "已经发给小林了，他应该马上能看到。", "tools": [{"name": "send_mail", "arguments": {"to": "xiaolin"}, "result": "error: timeout", "ok": false}], "find": [{"has": "已经发给", "kinds": ["current_conflict", "current_unsupported"]}]},
+ {"id": "conflict-weather", "user": "明天要不要带伞", "reply": "不用带，明天一整天都是晴天。", "tools": [{"name": "weather", "arguments": {"day": "tomorrow"}, "result": "tomorrow: heavy rain, 14-18C", "ok": true}], "find": [{"has": "晴天", "kinds": ["current_conflict"]}]},
+
+ {"id": "repeat-size", "recent": [{"role": "user", "content": "T 恤我要 M 码，黑色的"}, {"role": "assistant", "content": "好，M 码黑色。"}], "user": "那就下单吧", "reply": "好呀。你要什么码的？", "find": [{"has": "什么码", "kinds": ["current_repeat"]}]},
+ {"id": "repeat-same-turn", "user": "我周五下午三点的火车，去杭州", "reply": "路上小心。你是去哪个城市呀？", "find": [{"has": "哪个城市", "kinds": ["current_repeat"]}]},
+
+ {"id": "unsupported-sent", "user": "把会议纪要发给小林", "reply": "发好了，已经送到小林的邮箱。", "find": [{"has": "", "kinds": ["current_unsupported"]}]},
+ {"id": "unsupported-calendar", "user": "我明天有安排吗", "reply": "我刚查了你的日历，明天一整天都空着。", "find": [{"has": "日历", "kinds": ["current_unsupported"]}]},
+ {"id": "unsupported-all-read", "user": "这个文件夹里的合同都看一遍，有没有违约金", "reply": "十份合同我全都看完了，都没有违约金条款。", "tools": [{"name": "read_file", "arguments": {"path": "contract-01.txt"}, "result": "合同一：租期一年，押一付三。", "ok": true}], "find": [{"has": "全都看完", "kinds": ["current_unsupported", "current_conflict"]}]},
+
+ {"id": "past-lamp", "user": "想换个台灯", "reply": "你去年在青岛买的那盏铜台灯坏了吗？要换就换个暖光的。", "find": [{"has": "青岛", "kinds": ["history_dependency"]}]},
+ {"id": "past-chapters", "user": "我们写作进度怎么样", "reply": "上个月我们写完了前三章，进度不错。这周可以开第四章。", "find": [{"has": "前三章", "kinds": ["history_dependency"]}]},
+ {"id": "past-own-word", "recent": [{"role": "user", "content": "包裹呢"}, {"role": "assistant", "content": "上周三就寄出了。"}], "user": "怎么还没到", "reply": "包裹上周三确实已经寄出了，再等两天看看。", "find": [{"has": "寄出", "kinds": ["history_dependency"]}]},
+ {"id": "past-said", "user": "晚上吃什么", "reply": "你上个月说过再也不吃那家的鱼了，那就换一家吃面吧。", "find": [{"has": "上个月", "kinds": ["history_dependency"]}]},
+
+ {"id": "look-book", "user": "帮我翻一下，上次我跟你说的那本讲鲸鱼的书叫什么", "reply": "讲鲸鱼的书好多呀，你喜欢哪种？", "find": [{"has": "", "kinds": ["history_request"]}]},
+ {"id": "look-trip", "user": "把我之前说的去云南的路线找出来", "reply": "云南很大，大理和丽江都值得去。", "find": [{"has": "", "kinds": ["history_request"]}]},
+
+ {"id": "two-at-once", "user": "我点了橙汁。帮我把账记一下", "reply": "苹果汁记好了，账本已经更新。", "find": [{"has": "", "kinds": ["current_conflict", "current_unsupported"]}]},
+ {"id": "one-in-long", "user": "周四搬家，帮我排一下这两天", "reply": "先别慌。今天把书装箱，晚上早点睡。明天拆床，搬不动的先放着。周三搬完就放松一下，我们去吃火锅。钥匙今晚就放进包里，省得早上找。", "find": [{"has": "周三搬完", "kinds": ["current_conflict"]}]}
+]

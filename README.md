@@ -1,74 +1,128 @@
-# pre-send-review · 发送前审查
+<p align="center"><img src="docs/pig.png" width="560" alt="小猪拿着红笔，信寄出去之前先改一遍"></p>
 
-给 AI 伴侣 / 聊天助手用的「发送前审查」：回复写完先不发，由另一个模型挑问题，宿主自己去查证据，助手最多改一次，再把终稿交出去。专门拦这几种错：编造往事、反问用户早就说过的事、明明有记录却说「不记得」、没有回执却说「已经做了」。
+# pre-send-review：回复发出去之前，先对一遍
 
-- 为什么这样设计、一轮怎么走：[docs/设计思路.md](docs/设计思路.md)
-- 接线检查表、写死的规矩、限制：[使用说明与注意事项.pdf](使用说明与注意事项.pdf)
-- 召回接口：[INTERFACE.md](INTERFACE.md)；可选的本轮预取与复用：[PREFETCH.md](PREFETCH.md)；Codex 版：[CODEX-README.md](CODEX-README.md)
+给有自己前后端、后面接着 Claude Code、Codex 或 AGY 的开发者用。
 
-> 这是我们自己家里在用的审查抽出来的独立版本，在隔离环境里用合成数据测过，没有在别人的真实账号、记忆库和模型上整链验收过。先在你自己的隔离环境里接线试一遍，再用于真实聊天。
+助手写完一条回复，先扣在后端不发，拿它跟三样东西对一遍：用户这一轮说的话、这一轮工具真实返回的回执、你记忆库里翻出来的原话。没问题原样发；对不上就让同一个助手（关掉全部工具）自己改一次再发。用户从头到尾只看见终稿。
 
-## 下载
+## 它查哪四种错
 
-两种方式任选一种：
+1. **和眼前对不上**：用户刚说「改到周四下午」，回复还写「周三下午见」；或者用户已经答过，又反问一遍。
+2. **没做说做了**：本轮确认交齐了工具回执、手里却没有成功回执，回复却说「邮件已经帮你发过去了」。
+3. **编往事、说满话**：写着「我们每天晚上都会散步」「你去年买的那盏绿灯」，记忆里却翻不到撑得住的原话。
+4. **说忘了、问早说过的事**：回复说「我不记得你吃不吃香菜了」，其实记忆库里翻得出原话。
 
-- `git clone` 这个仓库，然后按下面「安装」走。
-- 在 Releases 下载 `Portable-Review-Hooks-V5-20261031.zip`，解压后先运行 `python3 -B verify_manifest.py` 校验（应显示 Verified 60 files）。
+日常闲聊、安慰、表达想法不用交凭据，它只盯真假。
 
-## 它是什么
+## 一次回复怎么走
 
-这个包提供 Claude Code 和 Codex 两种命令行宿主。Codex 版使用方式和限制见 [Codex 说明](CODEX-README.md)。以下是 Claude Code 版。它在公开草稿完成后通过 Stop Hook 做一次语义审查；有具体问题时最多要求一次续答。审查期间工具封条生效，KEEP 选择会还原原稿，终稿经过公开事件绑定校验。需要历史材料时，向你自己的召回适配器发查询；不依赖特定记忆系统，也不带信箱。
-
-**第一版范围**：两版都是独立命令行宿主，不是把一个 settings.json 丢进任意现有聊天前端即可使用的插件。它使用 Claude Code 2.1.284 的公开事件和 Hook 格式；其他版本需重新验证。模型只开放 Read、Glob、Grep；每次运行新建 native session，带入预算内最近两轮已完成原话。它不会读取你的完整聊天历史，不提供自动 slim、GUI、MCP、附件上传或记忆写入。新应用若要内嵌，需要实现本包宿主等价的事件绑定、封条及状态机，不能只拷 Stop 脚本。
-
-## 安装
-
-准备 Python 3.10+、Claude Code 2.1.284、自己的 Claude 登录、一个支持 JSON 输出的 OpenAI 兼容审查模型服务，以及实现 [召回接口](INTERFACE.md) 的服务。分类模型独立于 Claude 订阅账号，会按其服务商规则计费。审查模型的服务地址须为公网 HTTPS、443 端口；支持 `chat/completions` JSON 模式。安装器不会安装 Claude、接触现有数据库或覆盖已有目录。
-
-```sh
-python3 install.py --prefix "$HOME/portable-review"
-cd "$HOME/portable-review"
-cp config.example.json config.json
+```text
+模型写出草稿 + 本轮工具真实回执（先扣住，不往前端流原生草稿）
+   │
+   ▼
+review.check(turn)  ── 没查成 / 超时 / 没问题 ──▶ 原稿照发（note 记一笔）
+   │
+   ▼ 挑出问题（status === 'look'）
+同一助手无工具改一次 revise(seen.prompt())
+   │
+   ├─ 改好 / 核对后保留原稿 ──▶ 发终稿；下一轮从终稿历史新开会话
+   ├─ 改坏 / 超时 ──────────▶ 原稿照发（note 记一笔，不卡死聊天）
+   └─ 用户中途取消 ──────────▶ 不入队、不发送
 ```
 
-`config.json` 里 `claude_command` 应指向自己的 Claude 命令。设置以下宿主进程环境变量（不要把密钥写入共享文件）：
+## 三十行以内接进来
 
-```sh
-export PORTABLE_REVIEW_MODEL_BASE_URL='https://你的模型服务地址'
-export PORTABLE_REVIEW_MODEL_NAME='你的审查模型名'
-export PORTABLE_REVIEW_MODEL_API_KEY='你的审查模型密钥'
-export PORTABLE_RECALL_URL='http://127.0.0.1:18889/recall'
-# 如模型服务支持关闭思考，可选：export PORTABLE_REVIEW_THINKING=disabled
-# 如召回服务需要 Bearer token，再设置 PORTABLE_RECALL_TOKEN
+一个 Node 22 原生模块，零外部依赖，不起进程，不存数据库。直接套 `holdReply`：
+
+```js
+import {createReview} from './index.mjs';
+import {holdReply} from './examples/hold.mjs';
+import askModel from './examples/ask-openai.mjs';
+
+const review = createReview({
+  askModel,                               // 调一个小模型做快速分类，返回原始文本
+  lookUp: async (query, {signal}) =>      // 翻你的记忆库，返回 [{text, who, when}]
+    (await memory.search(query, {signal})).map(m => ({text: m.text, who: m.role, when: m.date})),
+});
+
+const out = await holdReply(
+  review,
+  {
+    userMessage,                          // 用户这一句
+    reply: draft,                         // 助手刚写好的草稿
+    recent: history,                      // 最近几轮已发给用户的对话
+    tools,                                // 本轮工具真实回执；没调工具传 []
+    receiptsComplete: allToolsObserved,   // 只有确认拿齐本轮全部回执才传 true
+    hasImage, hasFile, signal,            // 有图或文件时显式标明；用户取消时中止 signal
+  },
+  (prompt, {signal}) => askSameAssistantNoTools(prompt, {signal}),
+  {note: row => metrics.record(row)},     // 只记状态与错误码，不含用户原话
+);
+
+if (out.text !== null && !signal?.aborted) {
+  await sendAndCommit(out.text, {changed: out.changed});
+}
 ```
 
-召回 URL 必须实际指向你自己的适配器；公网地址须 HTTPS，本机可用 loopback HTTP。审查把当前用户输入、完整草稿及预算内最近上下文发给所选模型服务；需要历史时也会把查询发给召回适配器。请只使用你信任的服务。密钥环境变量会从 Claude 子进程移除。
+**关键约定**：
+- `turn.tools` 放本轮工具的**真实回执**；没调用任何工具也要显式传 `tools: []`。
+- 只有后端能确定拿齐了本轮全量工具回执、且没有漏记时，才传 `receiptsComplete: true`。没交全或输入因太长被裁剪时，模块不会只凭「没看见回执」断言成功声明有错，只在 `report.receiptsUnknown` 里计数。
+- 用户发了图片或文件时，传 `hasImage: true` / `hasFile: true`（纯文字审查器只知道附件存在，避免误判助手乱讲）。
+- 改过稿（`out.changed === true`）后，没发出去的草稿不能留在下一轮会话里；下一轮从真正发给用户的历史重新接续。
 
-本包另附 `example_recall.py`：单用户、只监听本机的 JSONL 字面查找示例，说明如何实现接口；它不是通用记忆库，也不是语义召回。可先建立自己的记录文件、运行示例，再把 `search()` 换成自己记忆系统的检索。详见接口说明。示例不附任何私人记忆。
+## 三家现成接法（可直接照抄）
 
-## 使用
+三个目录都基于 `examples/hold.mjs` 与公共辅助 `examples/ways.mjs`（`held`、`textOnly`、`ledger`）：
 
-把用户输入写入 UTF-8 文本，然后在已配置好上述环境变量的 shell 中运行：
+| 后端线路 | 入口 | 怎么拿草稿与回执 | 详细说明 |
+|---|---|---|---|
+| **Claude Code** | `examples/claude-code/index.mjs` | 收集同一次 `stream-json` 终态 `result`，按调用编号配对 `tool_use` 与 `tool_result` | [examples/claude-code/README.md](examples/claude-code/README.md) |
+| **Codex** | `examples/codex/index.mjs` | 读指定 `threadId` / `turnId` 的完整记录，取最后答复与已落定命令/改动/MCP 结果 | [examples/codex/README.md](examples/codex/README.md) |
+| **AGY (ACP)** | `examples/agy/index.mjs` | 收集同一会话单次 `session/prompt` 期间公开 `session/update`，等 `end_turn` 按 `toolCallId` 核对回执 | [examples/agy/README.md](examples/agy/README.md) |
+
+三家接法共用同一条红线：**关闭原生流直出**（只把 `commit` 后的终稿给前端）；改稿时由宿主调用同一助手的**无状态纯文字接口**（`textOnly`，关工具、不落盘、不自动重试，没有这个接口时留空 `revise` 直接放行原稿并记录）；**CLI 原草稿会话不续接**，下一轮从 `out.next` 里的已发布历史新开。
+
+## 多花多少、等多久
+
+- **小模型调用**：默认每轮调用一次小模型（也可设 `when: 'past'`，只在提到旧事时调用）。固定系统说明约 1.6 KB，输入正文上限 16 KB（普通聊天通常几百字），小模型只回一小段编号 JSON，不写正文。
+- **改稿调用**：只有挑出问题（`status === 'look'`）的那几轮，才会再调一次主模型无工具改稿，且一轮最多改一次。
+- **超时保护**：默认小模型上限 `modelMs: 20000`、翻旧话上限 `lookUpMs: 8000`（均可调小）。任何一步超时、报错或改稿失败，默认放行原稿并记入 `note`，不把聊天堵死。
+- **参考数据（来自作者自家同规则 Python 线上版 30 天）**：约七成二直接放行；约两成八进复看，其中近六成改写、四成多保留原稿。小模型用低成本快速档（关思考、温度 0）时，单次核对中位数约 0.9 秒，九成在 1.7 秒内；换不同供应商和思考档位会变化。
+
+## 跑一遍离线测试与考模型
+
+先本地验证模块和三家假命令行接法（不联网、不花钱）：
 
 ```sh
-python3 review_host.py --state ./state run --config ./config.json \
-  --session my-conversation --prompt-file ./message.txt --cwd ./readable-project
+node --test
+node exam/run.mjs --dry
 ```
 
-stdout 在终稿通过绑定检查后返回 JSON，其中 `content` 是完整回复，`review` 是审查结果。分类或召回不可用不等于通过：会保留绑定原稿并标记不可用。无匹配与不可用分开；无匹配不代表事实从未发生。整轮超时会结束本轮进程，失败轮次不自动重放。`state/` 含原文和回执，是私人数据；保护它，别打包分享。
-
-可选冰箱贴从空白开始：
+想测你自选的小模型能不能守住格式、抓得准不准，可以跑包里 35 道编的题（会调 35 次小模型）：
 
 ```sh
-python3 review_host.py --state ./state notes
-python3 review_host.py --state ./state add-note --trigger '示例触发词' --note-file ./note.txt
-python3 review_host.py --state ./state edit-note --id RULE_ID --version 1 --note-file ./note.txt
+REVIEW_BASE_URL=https://api.openai.com REVIEW_MODEL=<你的模型名> REVIEW_API_KEY=<你的Key> \
+  node exam/run.mjs ./examples/ask-openai.mjs --times 3
 ```
 
-纸条正文原样保存（按规则清理首尾空白）；编辑需提供当前版本，冲突拒绝。最多两条命中纸条可以随唯一一次续答送达。
+## 纸条（可选）
 
-## 已验证和边界
+想让助手少说某些听烦的口头禅，可以配 `notes`（默认空，一轮最多触发两条）：
 
-隔离测试中真实 Claude Code 跑过五轮，模型审查端使用合成替身；独立审查模型用合成草稿做过真实调用。这还不是接收者真实账号、模型供应商与记忆库的整链验收。请先在自己的隔离环境接线验证，再用于真实聊天。审查不是事实正确的保证，召回来源的授权、准确性和作用范围由接收者的适配器负责。保留旧安装，回退时切换程序入口；不要拿旧状态库覆盖新消息。
+```js
+createReview({askModel, lookUp, notes: [{when: ['多喝热水'], say: '别说这四个字，直接说打算怎么陪对方'}]})
+```
 
-可选的本轮预取、精确复用和隐私边界见 [PREFETCH.md](PREFETCH.md)。Claude 子进程使用不持久化 native 会话；审查材料仍会发送给所选模型服务。
+## 没试过的（先说清楚）
+
+- 这份 JS 公开版与三家接法示例只用本地模拟命令行和预置答案跑通，**没连过真实外部模型供应商、真实 CLI 线上版本或你的生产数据库/发件箱锁**。
+- `askModel` 里的 `schema` 参数没在各家第三方接口的严格结构化输出上逐一实测。
+- 35 道考题是编出来的，比真实聊天干净；跑满分不代表真实对话零漏抓，也不能把模块当成「事实全真担保」。
+- 写代码的工程会话里，「这个接口没找到」「每次重启都要等」容易撞上记忆词表，建议按会话场景自行跳过审查。
+
+详细接口参数、返回结构与错误码看 [INTERFACE.md](INTERFACE.md)；测试范围与未覆盖项看 [VALIDATION.md](VALIDATION.md)。
+
+---
+
+**旧版说明**：早期 V5（2026-10-31，基于 Claude Code 2.1.284 Stop Hook 的单机版）保留在仓库 [`v5-20261031`](https://github.com/theoeveropen-star/pre-send-review/tree/v5-20261031) 标签与历史 Release 中。本仓库采用 MIT 许可证。
