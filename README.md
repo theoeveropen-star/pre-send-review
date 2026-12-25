@@ -4,6 +4,23 @@
 
 给有自己前后端、后面接着 Claude Code、Codex 或 AGY 的开发者用。
 
+<p align="center">
+  <img src="booklet/01.png" width="205" alt="发前先对一遍 · 小猪介绍书封面">
+  <img src="booklet/02.png" width="205" alt="为什么要先看一遍">
+  <img src="booklet/03.png" width="205" alt="专抓哪四样">
+  <img src="booklet/07.png" width="205" alt="冰箱贴">
+</p>
+
+<details>
+<summary>翻看其余四页（共 8 页小猪介绍书，另附单文件离线网页 booklet/小猪带你逛审查.html）</summary>
+<p align="center">
+  <img src="booklet/04.png" width="205" alt="只盯真假，不管说情话">
+  <img src="booklet/05.png" width="205" alt="一次回复怎么走">
+  <img src="booklet/06.png" width="205" alt="没查成怎么办">
+  <img src="booklet/08.png" width="205" alt="给会接后端的你：怎么接与没试过的">
+</p>
+</details>
+
 助手写完一条回复，先扣在后端不发，拿它跟三样东西对一遍：用户这一轮说的话、这一轮工具真实返回的回执、你记忆库里翻出来的原话。没问题原样发；对不上就让同一个助手（关掉全部工具）自己改一次再发。用户从头到尾只看见终稿。
 
 ## 它查哪四种错
